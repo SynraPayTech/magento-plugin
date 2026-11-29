@@ -32,6 +32,8 @@ define(['jquery', 'mage/cookies'], function ($) {
         busy: false,          // a payment is in flight
         pending: null,        // an in-flight sync() promise
         resultWaiter: null,   // resolves payFor() from the frame's 'result' event
+        applePlace: null,     // the checkout's own "place the order" for Apple Pay (setApplePlace)
+        appleOrderId: null,   // the Magento order an Apple Pay payment was sent for
         listeners: {}
     };
 
@@ -180,6 +182,45 @@ define(['jquery', 'mage/cookies'], function ($) {
         emit('challenge', { open: open });
     }
 
+    /** Where Apple's button goes: above the card fields. */
+    function appleEl() {
+        var m = mountEl(), fields = fieldsEl();
+        if (!m || !fields) { return null; }
+        var el = m.querySelector('.synra-pay-hs-apple');
+        if (!el) { el = d.createElement('div'); el.className = 'synra-pay-hs-apple'; el.style.marginBottom = '14px'; m.insertBefore(el, fields); }
+        return el;
+    }
+
+    /** Off to the failed page: Magento emptied the cart when the order was placed. */
+    function failedPage(reason) {
+        return cfg.failedUrl ? cfg.failedUrl + (cfg.failedUrl.indexOf('?') < 0 ? '?' : '&') + 'reason=' + reason : '';
+    }
+
+    /** The Apple Pay payment was sent for the order Magento placed: the store confirms it. */
+    function applePaySent() {
+        var orderId = state.appleOrderId;
+        if (!orderId || state.busy) { return; }
+        state.busy = true;
+        emit('busy', { busy: true, message: i18n.confirming || 'Confirming your payment…' });
+        setStatus(i18n.confirming || 'Confirming your payment…', 'muted');
+        confirm(orderId, 0, false).then(function (out) {
+            state.busy = false;
+            if (out.paid) { w.location.assign(out.redirect); return; }
+            var msg = out.message || (i18n.declined || 'Your payment was not completed. Please try again or use another card.');
+            var to = out.redirect || failedPage('declined');
+            if (to) { setStatus(msg, 'error'); w.location.assign(to); return; }
+            emit('busy', { busy: false });
+            setError(msg);
+            emit('fail', { message: msg, retry: true });
+        }).catch(function (e) {
+            state.busy = false;
+            emit('busy', { busy: false });
+            var msg = (e && e.message) || (i18n.declined || 'Your payment was not completed.');
+            setError(msg);
+            emit('fail', { message: msg, retry: true });
+        });
+    }
+
     /** Mount SynraPay's card fields for the session into the checkout box. */
     function mount(sess) {
         return loadSdk(cfg.sdkUrl).then(function (HS) {
@@ -190,13 +231,26 @@ define(['jquery', 'mage/cookies'], function ($) {
             host.style.display = 'none';   // the skeleton stands in until the fields say ready
             // 3-D Secure runs over this page and nothing redirects: the store confirms
             // the ORDER; what the fields say about the outcome is only shown.
-            state.fields = HS.mount({
+            var apple = appleEl();
+            if (apple) { apple.textContent = ''; }
+            var options = {
                 clientToken: sess.clientToken,
                 container: host,
                 onReady: function () { state.complete = true; skeleton(false); setStatus('', ''); emit('ready', sess); },
-                onCompleted: function (r) { if (state.resultWaiter) { var fn = state.resultWaiter; state.resultWaiter = null; fn(r || {}); } },
+                onCompleted: function (r) {
+                    // Apple Pay was sent: the ORDER's status decides, exactly as after a card.
+                    if (r && r.method === 'apple_pay') { applePaySent(); return; }
+                    if (state.resultWaiter) { var fn = state.resultWaiter; state.resultWaiter = null; fn(r || {}); }
+                },
                 onError: function (e) {
                     e = e || {};
+                    // Apple Pay was declined after Magento placed the order (the cart is
+                    // gone): the failed page cancels the unpaid order and restores the cart.
+                    if (e.code === 'APPLE_PAY_DECLINED' && state.appleOrderId && failedPage('declined')) {
+                        setStatus(e.message || '', 'error');
+                        w.location.assign(failedPage('declined'));
+                        return;
+                    }
                     if (e.code === 'HOSTED_FIELDS_SESSION_EXPIRED') {
                         setStatus(i18n.expired || 'The card session expired. A new one is loading…', 'muted');
                         sync(state.customer, { fresh: false, reopen: true });
@@ -206,7 +260,25 @@ define(['jquery', 'mage/cookies'], function ($) {
                     if (e.displayed || state.busy) { return; }
                     setError((e.message || 'The card fields reported a problem.') + (e.reference ? ' Reference: ' + e.reference : ''));
                 }
-            });
+            };
+            // Apple Pay, when SynraPay offered it for this order and the checkout
+            // can place its order from the sheet (the method renderer: setApplePlace).
+            if (sess.applePay && apple && state.applePlace) {
+                options.applePay = sess.applePay;
+                options.applePayContainer = apple;
+                // The shopper authorised on Apple's sheet: Magento places the order
+                // first (its own validation included), and only then is the payment sent.
+                options.applePayBeforeSend = function () {
+                    if (state.busy) { return Promise.reject(new Error(i18n.notReady || 'The payment form is not ready.')); }
+                    state.appleOrderId = null;
+                    return state.applePlace().then(function (orderId) {
+                        if (!orderId) { throw new Error(i18n.declined || 'The order could not be placed.'); }
+                        state.appleOrderId = String(orderId);
+                        return true;
+                    });
+                };
+            }
+            state.fields = HS.mount(options);
             return sess;
         });
     }
@@ -304,6 +376,8 @@ define(['jquery', 'mage/cookies'], function ($) {
         cfg: cfg,
         sync: sync,
         payFor: payFor,
+        /** Apple Pay: how this checkout places its order from the sheet. fn() → Promise<orderId>. */
+        setApplePlace: function (fn) { state.applePlace = typeof fn === 'function' ? fn : null; },
         setContainer: function (el) { state.container = el; },
         ready: function () { return !!state.fields && !!state.session && !expired(); },
         complete: function () { return state.complete; },

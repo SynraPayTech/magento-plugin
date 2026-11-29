@@ -6,7 +6,7 @@
                 <active>0</active>
                 <model>SynraPayFacade</model>
                 <title>Credit / Debit card</title>
-                <description>Visa, Mastercard and American Express accepted. Secured by SynraPay.</description>
+                <description>Pay securely online using your credit or debit card through SynraPay.</description>
                 <mode>sandbox</mode>
                 <merchant_id/>
                 <api_signature_key backend_model="Magento\Config\Model\Config\Backend\Encrypted"/>

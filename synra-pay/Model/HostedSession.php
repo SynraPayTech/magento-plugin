@@ -146,8 +146,18 @@ class HostedSession
         ]);
         $this->log->info('session on ' . $merchantOrderId . ' (' . $directOrderId . ') ' . $amount . ' ' . $currency . ' quote #' . $quote->getId());
 
+        // Apple Pay, when SynraPay offers it for this order (the account has it and
+        // this store's domain is verified): the entry hosted-session.js draws
+        // Apple's button from. Handed on as it came; null when not offered.
+        $applePay = null;
+        $methods = isset($data['alternative_methods']) && is_array($data['alternative_methods']) ? $data['alternative_methods'] : [];
+        foreach ($methods as $method) {
+            if (is_array($method) && isset($method['method']) && $method['method'] === 'applepay') { $applePay = $method; break; }
+        }
+
         return [
             'clientToken'     => $data['client_token'],
+            'applePay'        => $applePay,
             'sdkUrl'          => $this->config->sdkUrl(),
             'expiresAt'       => isset($data['expires_at']) ? $data['expires_at'] : null,
             'sessionId'       => isset($data['session_id']) ? $data['session_id'] : null,
