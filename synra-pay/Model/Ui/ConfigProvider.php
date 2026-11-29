@@ -4,6 +4,8 @@ declare(strict_types=1);
 namespace Synra\Pay\Model\Ui;
 
 use Magento\Checkout\Model\ConfigProviderInterface;
+use Magento\Framework\App\CacheInterface;
+use Magento\Framework\App\ObjectManager;
 use Magento\Framework\UrlInterface;
 use Magento\Framework\View\Asset\Repository as AssetRepository;
 use Synra\Pay\Model\Config;
@@ -22,11 +24,29 @@ class ConfigProvider implements ConfigProviderInterface
     /** @var AssetRepository */
     private $assets;
 
-    public function __construct(Config $config, UrlInterface $urlBuilder, AssetRepository $assets)
+    /** @var CacheInterface */
+    private $cache;
+
+    /**
+     * $cache is optional so a store whose compiled dependency list is older than
+     * this version still constructs the class.
+     */
+    public function __construct(Config $config, UrlInterface $urlBuilder, AssetRepository $assets, ?CacheInterface $cache = null)
     {
         $this->config     = $config;
         $this->urlBuilder = $urlBuilder;
         $this->assets     = $assets;
+        $this->cache      = $cache ?: ObjectManager::getInstance()->get(CacheInterface::class);
+    }
+
+    /** Did SynraPay offer Apple Pay the last time a session was opened here (HostedSession::open)? */
+    private function appleOffered(): bool
+    {
+        try {
+            return (string) $this->cache->load(HostedSession::APPLE_KEY . $this->config->mode()) === '1';
+        } catch (\Throwable $e) {
+            return false;
+        }
     }
 
     public function getConfig()
@@ -34,11 +54,19 @@ class ConfigProvider implements ConfigProviderInterface
         if (!$this->config->isActive()) {
             return [];
         }
+        $own     = $this->config->titleIsOwn();
+        $offered = !$own && $this->appleOffered();
         return [
             'payment' => [
                 Config::CODE => [
-                    'title'       => $this->config->title(),
-                    'description' => $this->config->description(),
+                    // The name follows the methods on offer unless the merchant typed
+                    // one: drawn first from the last session's answer on Apple Pay
+                    // (HostedSession::open), then from what the page really shows.
+                    'title'        => $own ? $this->config->title() : (string) __($offered ? Config::TITLE_APPLE : Config::TITLE_CARDS),
+                    'titleOwn'     => $own,
+                    'titleCards'   => (string) __(Config::TITLE_CARDS),
+                    'titleApple'   => (string) __(Config::TITLE_APPLE),
+                    'appleOffered' => $offered,
                     'icon'        => $this->assets->getUrl('Synra_Pay::images/synrapay.png'),
                     'mode'        => $this->config->mode(),
                     'sdkUrl'      => $this->config->sdkUrl(),
@@ -50,6 +78,7 @@ class ConfigProvider implements ConfigProviderInterface
                     'hsField'     => HostedSession::HS_FIELD,
                     'dialCodes'   => \Synra\Pay\Model\DialCodes::CODES,
                     'i18n'        => [
+                        'or'         => (string) __('or'),
                         'processing' => (string) __('Processing your payment…'),
                         'confirming' => (string) __('Confirming your payment…'),
                         'declined'   => (string) __('Your payment was not completed. Please try again or use another card.'),

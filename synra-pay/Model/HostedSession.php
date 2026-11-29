@@ -30,6 +30,8 @@ class HostedSession
 {
     const SESSION_KEY = 'synra_hs';
     const HS_FIELD    = 'synra_hs_order_id';
+    /** Cache key (plus the environment): "1" when the last session here was offered Apple Pay, "0" when not. */
+    const APPLE_KEY   = 'synra_pay_apple_offered_';
 
     /** @var CheckoutSession */
     private $checkoutSession;
@@ -153,6 +155,18 @@ class HostedSession
         $methods = isset($data['alternative_methods']) && is_array($data['alternative_methods']) ? $data['alternative_methods'] : [];
         foreach ($methods as $method) {
             if (is_array($method) && isset($method['method']) && $method['method'] === 'applepay') { $applePay = $method; break; }
+        }
+
+        // Remembered for the method's name, which the checkout draws before any
+        // session is open (Ui\ConfigProvider). Written only when it changes.
+        try {
+            $key = self::APPLE_KEY . $this->config->mode();
+            $now = $applePay !== null ? '1' : '0';
+            if ((string) $this->cache->load($key) !== $now) {
+                $this->cache->save($now, $key, ['SYNRA_PAY'], 30 * 86400);
+            }
+        } catch (\Throwable $e) {
+            // The name is a nicety: never a reason for the session to fail.
         }
 
         return [

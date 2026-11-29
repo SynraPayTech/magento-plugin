@@ -34,6 +34,7 @@ define(['jquery', 'mage/cookies'], function ($) {
         resultWaiter: null,   // resolves payFor() from the frame's 'result' event
         applePlace: null,     // the checkout's own "place the order" for Apple Pay (setApplePlace)
         appleOrderId: null,   // the Magento order an Apple Pay payment was sent for
+        appleShown: null,     // is Apple's button on the page (null: not known yet)
         listeners: {}
     };
 
@@ -187,8 +188,53 @@ define(['jquery', 'mage/cookies'], function ($) {
         var m = mountEl(), fields = fieldsEl();
         if (!m || !fields) { return null; }
         var el = m.querySelector('.synra-pay-hs-apple');
-        if (!el) { el = d.createElement('div'); el.className = 'synra-pay-hs-apple'; el.style.marginBottom = '14px'; m.insertBefore(el, fields); }
+        if (!el) {
+            el = d.createElement('div'); el.className = 'synra-pay-hs-apple'; m.insertBefore(el, fields);
+            // "or", between Apple's button and the card form: shown only while the button is.
+            var or = d.createElement('div');
+            or.className = 'synra-pay-hs-or';
+            or.setAttribute('aria-hidden', 'true');
+            or.style.cssText = 'display:none;align-items:center;gap:12px;margin:14px 0;color:#6b7280;font-size:13px;line-height:1';
+            var line = 'flex:1 1 auto;height:1px;background:#d1d5db';
+            var a = d.createElement('span'), t = d.createElement('span'), b = d.createElement('span');
+            a.style.cssText = line; b.style.cssText = line; t.textContent = i18n.or || 'or';
+            or.appendChild(a); or.appendChild(t); or.appendChild(b);
+            m.insertBefore(or, fields);
+            appleWatch(el, or);
+        }
         return el;
+    }
+
+    /* ── Is Apple's button on the page? ────────────────────────────────────────
+       hosted-session.js draws it only where the shopper can use it (never on
+       Android, never without Apple Pay on the device). The "or" line and the
+       method's name follow what is really drawn: emit('apple', { shown }). */
+    var appleTimer = null;
+    function appleShown(shown) {
+        if (appleTimer) { clearTimeout(appleTimer); appleTimer = null; }
+        if (state.appleShown === shown) { return; }
+        state.appleShown = shown;
+        emit('apple', { shown: shown });
+    }
+    function appleWatch(el, or) {
+        var see = function () {
+            var has = el.children.length > 0;
+            or.style.display = has ? 'flex' : 'none';
+            if (has) { appleShown(true); }
+        };
+        if (typeof w.MutationObserver === 'function') { new w.MutationObserver(see).observe(el, { childList: true }); }
+        see();
+    }
+    /** The session's answer: Apple Pay was offered (its button is due) or not. */
+    function appleExpected(offered) {
+        if (!offered) { appleShown(false); return; }
+        if (appleTimer) { clearTimeout(appleTimer); }
+        // Offered, yet no button after a while: this shopper cannot use it here.
+        appleTimer = setTimeout(function () {
+            appleTimer = null;
+            var el = (mountEl() || d).querySelector('.synra-pay-hs-apple');
+            if (!el || !el.children.length) { appleShown(false); }
+        }, 10000);
     }
 
     /** Off to the failed page: Magento emptied the cart when the order was placed. */
@@ -279,6 +325,7 @@ define(['jquery', 'mage/cookies'], function ($) {
                 };
             }
             state.fields = HS.mount(options);
+            appleExpected(!!options.applePay);
             return sess;
         });
     }
