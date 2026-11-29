@@ -76,15 +76,24 @@ class Config
         return $this->get('debug', $storeId) === '1';
     }
 
+    /** The method's name with cards only, and with Apple Pay offered. */
+    const TITLE_CARDS = 'Credit / Debit card';
+    const TITLE_APPLE = 'Apple Pay / Cards';
+
     public function title($storeId = null): string
     {
         $t = $this->get('title', $storeId);
-        return $t !== '' ? $t : 'Apple Pay / Cards';
+        return $t !== '' ? $t : self::TITLE_CARDS;
     }
 
-    public function description($storeId = null): string
+    /**
+     * Did the merchant type a name of their own? Either of ours (or none) means
+     * the name follows the methods on offer; a name of their own is kept as it is.
+     */
+    public function titleIsOwn($storeId = null): bool
     {
-        return $this->get('description', $storeId);
+        $t = strtolower($this->get('title', $storeId));
+        return $t !== '' && !in_array($t, [strtolower(self::TITLE_CARDS), strtolower(self::TITLE_APPLE)], true);
     }
 
     /** sandbox | live. Anything else (a setting saved by an older version) is sandbox. */

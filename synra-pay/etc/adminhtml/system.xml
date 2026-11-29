@@ -13,12 +13,8 @@
                 </field>
                 <field id="title" translate="label comment" type="text" sortOrder="20" showInDefault="1" showInWebsite="1" showInStore="1">
                     <label>Title</label>
-                    <comment>Shown to customers at checkout.</comment>
+                    <comment>Shown to customers at checkout. Leave it as "Credit / Debit card" and the name follows what the customer can pay with: "Apple Pay / Cards" where Apple Pay is offered.</comment>
                     <config_path>payment/synra_pay/title</config_path>
-                </field>
-                <field id="description" translate="label" type="textarea" sortOrder="25" showInDefault="1" showInWebsite="1" showInStore="1">
-                    <label>Description</label>
-                    <config_path>payment/synra_pay/description</config_path>
                 </field>
                 <field id="mode" translate="label comment" type="select" sortOrder="30" showInDefault="1" showInWebsite="1" showInStore="0">
                     <label>Environment</label>

@@ -22,6 +22,25 @@ define([
     var cfg = (window.checkoutConfig && window.checkoutConfig.payment && window.checkoutConfig.payment.synra_pay) || {};
     var i18n = cfg.i18n || {};
 
+    var TITLE_CARDS = cfg.titleCards || 'Credit / Debit card';
+    var TITLE_APPLE = cfg.titleApple || 'Apple Pay / Cards';
+
+    /** A device or page where Apple Pay never runs (hosted-session.js draws no button there). */
+    function appleNever() {
+        try { if (window.isSecureContext === false || window.self !== window.top) { return true; } } catch (e) { return true; }
+        var nav = window.navigator || {}, ua = String(nav.userAgent || ''), uad = nav.userAgentData || {};
+        if (/android/i.test(ua) || /android/i.test(String(uad.platform || ''))) { return true; }
+        var appleMobile = /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/i.test(ua) && Number(nav.maxTouchPoints) > 1);
+        var mobile = uad.mobile === true || /Mobi|Tablet|HarmonyOS|KAIOS|Windows Phone|BlackBerry/i.test(ua);
+        return mobile && !appleMobile;
+    }
+
+    /** The name drawn first: the store's last answer on Apple Pay, never on a device without it. */
+    function firstTitle() {
+        if (cfg.titleOwn) { return cfg.title || TITLE_CARDS; }
+        return cfg.appleOffered && !appleNever() ? TITLE_APPLE : TITLE_CARDS;
+    }
+
     return Component.extend({
         defaults: {
             template: 'Synra_Pay/payment/synra-pay',
@@ -33,6 +52,7 @@ define([
         initialize: function () {
             this._super();
             var self = this;
+            this.title = ko.observable(firstTitle());
             // The session follows the shopper: billing details and the total.
             quote.billingAddress.subscribe(function () { self.syncSoon(600); });
             quote.shippingAddress.subscribe(function () { self.syncSoon(600); });
@@ -41,6 +61,12 @@ define([
             // Apple Pay: once the shopper authorises on Apple's sheet, the order is
             // placed here exactly as Place Order places it, and then the payment is sent.
             if (HS.setApplePlace) { HS.setApplePlace(function () { return self.placeForApple(); }); }
+            // The method's name follows what the shopper can pay with: "Apple Pay /
+            // Cards" while Apple's button is on the page, "Credit / Debit card"
+            // otherwise. A name the merchant typed in the settings is left alone.
+            HS.on('apple', function (e) {
+                if (!cfg.titleOwn) { self.title(e && e.shown ? TITLE_APPLE : TITLE_CARDS); }
+            });
             this.hookEvents();
             return this;
         },
@@ -70,8 +96,7 @@ define([
         },
 
         getCode: function () { return 'synra_pay'; },
-        getTitle: function () { return cfg.title || 'Apple Pay / Cards'; },
-        getDescription: function () { return cfg.description || ''; },
+        getTitle: function () { return this.title(); },
         getIcon: function () { return cfg.icon || ''; },
 
         /** Called by the template once the mount element is in the DOM. */
