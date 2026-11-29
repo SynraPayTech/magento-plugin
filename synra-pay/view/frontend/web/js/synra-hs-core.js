@@ -143,7 +143,7 @@ define(['jquery', 'mage/cookies'], function ($) {
             if (!r || !r.ok || !r.clientToken) {
                 throw new Error((r && r.error) || ('Could not start the card session.' + (r && r.status ? ' (HTTP ' + r.status + ')' : '')));
             }
-            var sess = { clientToken: r.clientToken, orderId: r.orderId, merchantOrderId: r.merchantOrderId, amount: r.amount, currency: r.currency, expiresAt: r.expiresAt };
+            var sess = { clientToken: r.clientToken, orderId: r.orderId, merchantOrderId: r.merchantOrderId, amount: r.amount, currency: r.currency, expiresAt: r.expiresAt, applePay: r.applePay || null };
             state.key = key;
             // Same Direct API order and fields already up: keep what the shopper typed.
             if (!opts.fresh && state.session && state.fields && state.session.orderId === sess.orderId && !expired() && mounted()) {
