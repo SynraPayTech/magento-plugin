@@ -70,7 +70,7 @@ define([
         },
 
         getCode: function () { return 'synra_pay'; },
-        getTitle: function () { return cfg.title || 'Credit / Debit card'; },
+        getTitle: function () { return cfg.title || 'Apple Pay / Cards'; },
         getDescription: function () { return cfg.description || ''; },
         getIcon: function () { return cfg.icon || ''; },
 
