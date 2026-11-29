@@ -2,7 +2,9 @@
 <!--
   Content Security Policy whitelist. Magento enforces CSP on checkout pages
   (2.4.7+), so hosted-session.js, the card-fields frame and the SynraPay images must be
-  allowed explicitly for every environment's scripts host.
+  allowed explicitly for every environment's scripts host. The Apple addresses
+  are for the Apple Pay button in browsers other than Safari: hosted-session.js
+  loads Apple's own script there, which shows the code to scan with an iPhone.
 -->
 <csp_whitelist xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="urn:magento:module:Magento_Csp:etc/csp_whitelist.xsd">
     <policies>
@@ -10,10 +12,13 @@
             <values>
                 <value id="synrapay_js" type="host">js.synrapay.com</value>
                 <value id="synrapay_js_sandbox" type="host">sandbox.js.synrapay.com</value>
+                <value id="apple_pay_sdk" type="host">applepay.cdn-apple.com</value>
             </values>
         </policy>
         <policy id="frame-src">
             <values>
+                <value id="apple_pay_sdk" type="host">applepay.cdn-apple.com</value>
+                <value id="apple_pay_sheet" type="host">pay.apple.com</value>
                 <value id="synrapay_js" type="host">js.synrapay.com</value>
                 <value id="synrapay_js_sandbox" type="host">sandbox.js.synrapay.com</value>
                 <value id="synrapay_any" type="host">*.synrapay.com</value>
@@ -26,6 +31,8 @@
         </policy>
         <policy id="connect-src">
             <values>
+                <value id="apple_pay_sdk" type="host">applepay.cdn-apple.com</value>
+                <value id="apple_pay_status" type="host">smp-paymentservices.apple.com</value>
                 <value id="synrapay_js" type="host">js.synrapay.com</value>
                 <value id="synrapay_js_sandbox" type="host">sandbox.js.synrapay.com</value>
                 <value id="synrapay_any" type="host">*.synrapay.com</value>
@@ -38,6 +45,7 @@
         </policy>
         <policy id="img-src">
             <values>
+                <value id="apple_pay_sdk" type="host">applepay.cdn-apple.com</value>
                 <value id="synrapay_any" type="host">*.synrapay.com</value>
             </values>
         </policy>
