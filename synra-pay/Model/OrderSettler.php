@@ -175,7 +175,7 @@ class OrderSettler
         }
         $payment->setAdditionalInformation(self::META_AWAITING, gmdate('c'));
         $order->addCommentToStatusHistory(
-            'SynraPay: the card frame reported the payment approved; waiting for SynraPay\'s final confirmation (webhook or re-check) before the order is marked paid.',
+            'SynraPay: the payment was reported approved; waiting for SynraPay\'s final confirmation (webhook or re-check) before the order is marked paid.',
             false,
             false
         );

@@ -79,7 +79,7 @@ class Config
     public function title($storeId = null): string
     {
         $t = $this->get('title', $storeId);
-        return $t !== '' ? $t : 'Credit / Debit card';
+        return $t !== '' ? $t : 'Apple Pay / Cards';
     }
 
     public function description($storeId = null): string

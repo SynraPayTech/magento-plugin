@@ -160,7 +160,14 @@ class Confirm extends CsrfJson implements HttpPostActionInterface
         // CAPTURED still awaiting Mastercard's notification): do not keep the
         // shopper waiting. The order stays pending_payment and is settled by
         // the webhook or the cron re-check.
-        if ($frameOk && !$finalPaid && !$finalLost) {
+        // SynraPay's own status says the gateway approved the payment and only
+        // Mastercard's notification is due (provisional). This is how an Apple Pay
+        // payment reads, where no card frame reports the outcome: the shopper is
+        // not kept waiting for the notification, exactly as after a card.
+        $outcome  = isset($data['provisional']['outcome']) ? strtoupper((string) $data['provisional']['outcome']) : '';
+        $approved = $awaiting && in_array($outcome, ['SUCCESS', 'AUTHORIZED'], true);
+
+        if (($frameOk || $approved) && !$finalPaid && !$finalLost) {
             $this->settler->markAwaiting($order);
             $this->hostedSession->clear();
             return $json->setData($this->paid());

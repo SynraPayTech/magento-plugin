@@ -5,7 +5,7 @@
             <synra_pay>
                 <active>0</active>
                 <model>SynraPayFacade</model>
-                <title>Credit / Debit card</title>
+                <title>Apple Pay / Cards</title>
                 <description>Pay securely online using your credit or debit card through SynraPay.</description>
                 <mode>sandbox</mode>
                 <merchant_id/>
