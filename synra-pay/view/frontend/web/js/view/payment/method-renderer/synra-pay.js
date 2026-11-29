@@ -38,6 +38,9 @@ define([
             quote.shippingAddress.subscribe(function () { self.syncSoon(600); });
             quote.totals.subscribe(function () { self.syncSoon(600); });
             this.isChecked.subscribe(function (code) { if (code === self.getCode()) { self.syncSoon(100); } });
+            // Apple Pay: once the shopper authorises on Apple's sheet, the order is
+            // placed here exactly as Place Order places it, and then the payment is sent.
+            if (HS.setApplePlace) { HS.setApplePlace(function () { return self.placeForApple(); }); }
             this.hookEvents();
             return this;
         },
@@ -129,6 +132,31 @@ define([
                 return false;
             }
             return true;
+        },
+
+        /**
+         * Apple Pay: place the order as Place Order does, without paying on the
+         * card fields. Resolves with Magento's order id; rejects with the reason
+         * (the sheet then closes as failed and nothing is sent).
+         */
+        placeForApple: function () {
+            var self = this;
+            return new Promise(function (resolve, reject) {
+                if (HS.busy() || !HS.ready()) { reject(new Error(i18n.notReady || 'The payment form is still loading.')); return; }
+                if (!additionalValidators.validate() || self.isPlaceOrderActionAllowed() !== true) {
+                    reject(new Error(i18n.checkForm || 'Please complete the checkout details and accept the terms to pay.'));
+                    return;
+                }
+                self.isPlaceOrderActionAllowed(false);
+                if (self.openOrderId && self.openDirectId === HS.orderId()) { resolve(self.openOrderId); return; }
+                self.getPlaceOrderDeferredObject()
+                    .done(function (orderId) { resolve(String(orderId || '').replace(/"/g, '')); })
+                    .fail(function () {
+                        self.isPlaceOrderActionAllowed(true);
+                        self.syncSoon(200);
+                        reject(new Error(i18n.orderFailed || 'The order could not be placed. Please check your details and try again.'));
+                    });
+            });
         },
 
         /**
