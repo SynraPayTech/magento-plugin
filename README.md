@@ -7,7 +7,7 @@ server.
 
 | | |
 |---|---|
-| 📦 Module | `Synra_Pay` v1.0.8 — folder [`synra-pay/`](./synra-pay) (= `app/code/Synra/Pay`) |
+| 📦 Module | `Synra_Pay` v1.0.9 — folder [`synra-pay/`](./synra-pay) (= `app/code/Synra/Pay`) |
 | 🛒 Magento | 2.4.6 or greater (Luma and Hyvä-compatible Knockout checkout) |
 | 🐘 PHP | 8.2 or greater |
 | 🔐 Integration | SynraPay Direct API — hosted session, signature v2 |
@@ -174,6 +174,7 @@ dist/                                    ready-to-install zip
 
 ## 📝 Changelog
 
+- **1.0.9** (2026-12-01) Choosing SynraPay at checkout no longer leaves a new "Created" order behind each time the card form cannot open (for example when the store address is refused). The order made for the cart is kept and used again on the next try; a new one is made only when that order is closed or the cart, amount or shopper changes.
 - **1.0.8** (2026-12-01) Apple Pay, for an account that has it and a store domain verified with Apple (Live only: Sandbox has no Apple Pay). Apple's button appears above the card form with "or" between the two: at once in Safari, and in Chrome, Edge or Firefox on a computer as a code to scan with an iPhone. An Apple Pay payment the bank approved goes to the success page at once, as a card payment does. The method is named "Apple Pay / Cards" where the button is shown and "Credit / Debit card" everywhere else, unless you typed a name of your own in the settings. The description under the method's name is no longer shown. Magento's content policy allows Apple's addresses for the button.
 - **1.0.7** (2026-11-19) The card form's script is loaded from SynraPay's one public address (`https://js.synrapay.com/hosted-session.js`, Sandbox: `https://sandbox.js.synrapay.com/hosted-session.js`). An order is marked paid only when SynraPay reports it CAPTURED; AUTHORIZED is not paid. A payment SynraPay still marks `awaiting_confirmation` is not final: the order waits for the webhook. Run `setup:upgrade`, `setup:di:compile` and redeploy static content after updating.
 - **1.0.6** (2026-11-18) A cancelled or declined payment now leaves the checkout for the module's own page (`synra/hs/failed`): "You cancelled the payment. You have not been charged", with a **Try again** button back to the cart. Arriving there cancels the unpaid order and restores the cart; if SynraPay says the order is paid after all, the shopper goes to the success page instead. In 1.0.5 the checkout could stay on a dead card form ("There is nothing to pay for yet"), and the "cart has been restored" notice could appear later on the success page of the next, paid, order; the page now carries its own text and no notice is queued for another page. Run `setup:upgrade`, `setup:di:compile`, redeploy static content and flush the cache after updating.
