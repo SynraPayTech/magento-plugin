@@ -126,26 +126,25 @@ class HostedSession
             if (!empty($data['merchant_order_id'])) {
                 $merchantOrderId = (string) $data['merchant_order_id'];
             }
+            // Remembered now, before the session is asked for: if the session is
+            // refused (this page's address, a network fault), the next try opens
+            // one on this order instead of leaving one more unpaid order behind.
+            $this->remember($quote, $directOrderId, $merchantOrderId, $fp, $amount, $currency, $created);
         }
 
         list($ok, $data, $err) = $this->client->hostedSession($directOrderId, $this->requestOrigin());
         if (!$ok || empty($data['client_token'])) {
-            // The order may be closed (paid, failed, expired): forget it so the
-            // next call starts a new one.
-            $this->clear();
+            // Forget the order only when the order itself is the reason (gone,
+            // paid, failed, expired: 404, 409, 410), so the next call starts a new
+            // one. Any other refusal says nothing about the order: it is kept.
+            if (in_array($this->client->lastHttpCode(), [404, 409, 410], true)) {
+                $this->clear();
+            }
             $this->log->error('hosted-session failed on ' . $directOrderId . ': ' . ($ok ? 'no client_token' : $err));
             throw new LocalizedException(__($ok ? 'No client token returned.' : $err));
         }
 
-        $this->checkoutSession->setData(self::SESSION_KEY, [
-            'quote_id'          => (int) $quote->getId(),
-            'order_id'          => $directOrderId,
-            'merchant_order_id' => $merchantOrderId,
-            'fp'                => $fp,
-            'amount'            => $amount,
-            'currency'          => $currency,
-            'created'           => $created,
-        ]);
+        $this->remember($quote, $directOrderId, $merchantOrderId, $fp, $amount, $currency, $created);
         $this->log->info('session on ' . $merchantOrderId . ' (' . $directOrderId . ') ' . $amount . ' ' . $currency . ' quote #' . $quote->getId());
 
         // Apple Pay, when SynraPay offers it for this order (the account has it and
@@ -197,6 +196,20 @@ class HostedSession
             return null;
         }
         return $hs;
+    }
+
+    /** Keep the open Direct API order with the checkout session (server side). */
+    private function remember(Quote $quote, string $directOrderId, string $merchantOrderId, string $fp, string $amount, string $currency, int $created): void
+    {
+        $this->checkoutSession->setData(self::SESSION_KEY, [
+            'quote_id'          => (int) $quote->getId(),
+            'order_id'          => $directOrderId,
+            'merchant_order_id' => $merchantOrderId,
+            'fp'                => $fp,
+            'amount'            => $amount,
+            'currency'          => $currency,
+            'created'           => $created,
+        ]);
     }
 
     public function clear(): void
