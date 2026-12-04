@@ -8,12 +8,15 @@ use Magento\Sales\Model\Order;
 use Magento\Sales\Model\ResourceModel\Order\CollectionFactory as OrderCollectionFactory;
 
 /**
- * Finds the Magento order behind a SynraPay reference. The Direct API order id
- * is stored on sales_order.ext_order_id (indexed, exact); the merchant order id
- * (MAG-…) lives in the payment's additional_information.
+ * Finds the Magento order behind a SynraPay reference. The full Direct API
+ * order id and the merchant order id (MAG-…) live in the payment's
+ * additional_information; sales_order.ext_order_id (indexed) holds the first
+ * 32 characters of the Direct API order id.
  */
 class OrderFinder
 {
+    const EXT_ORDER_ID_LENGTH = 32;
+
     /** @var OrderCollectionFactory */
     private $collectionFactory;
 
@@ -22,15 +25,31 @@ class OrderFinder
         $this->collectionFactory = $collectionFactory;
     }
 
+    /**
+     * What goes in sales_order.ext_order_id: the column holds 32 characters and
+     * a Direct API order id has 36, so only its start fits. It narrows the
+     * search; the full id is always read from the payment.
+     */
+    public static function extKey(string $directOrderId): string
+    {
+        return substr($directOrderId, 0, self::EXT_ORDER_ID_LENGTH);
+    }
+
     public function byDirectOrderId(string $directOrderId): ?Order
     {
         if ($directOrderId === '') {
             return null;
         }
         $c = $this->collectionFactory->create();
-        $c->addFieldToFilter('ext_order_id', $directOrderId)->setPageSize(1);
-        $o = $c->getFirstItem();
-        return $o && $o->getId() ? $o : null;
+        $c->addFieldToFilter('ext_order_id', self::extKey($directOrderId))->setPageSize(5);
+        /** @var Order $o */
+        foreach ($c as $o) {
+            $payment = $o->getPayment();
+            if ($payment && (string) $payment->getAdditionalInformation(OrderSettler::META_DIRECT_ORDER) === $directOrderId) {
+                return $o;
+            }
+        }
+        return null;
     }
 
     public function byMerchantOrderId(string $merchantOrderId): ?Order

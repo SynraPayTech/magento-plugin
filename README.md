@@ -7,7 +7,7 @@ server.
 
 | | |
 |---|---|
-| 📦 Module | `Synra_Pay` v1.0.9 — folder [`synra-pay/`](./synra-pay) (= `app/code/Synra/Pay`) |
+| 📦 Module | `Synra_Pay` v1.0.10 — folder [`synra-pay/`](./synra-pay) (= `app/code/Synra/Pay`) |
 | 🛒 Magento | 2.4.6 or greater (Luma and Hyvä-compatible Knockout checkout) |
 | 🐘 PHP | 8.2 or greater |
 | 🔐 Integration | SynraPay Direct API — hosted session, signature v2 |
@@ -174,6 +174,7 @@ dist/                                    ready-to-install zip
 
 ## 📝 Changelog
 
+- **1.0.10** (2026-12-03) Paid orders no longer stay in Pending Payment when the shopper leaves the page before the confirmation. The 5-minute re-check and the webhook now read the full SynraPay order id from the payment; before, they used a Magento order column that only keeps its first 32 characters, so the re-check always got "order not found".
 - **1.0.9** (2026-12-01) Choosing SynraPay at checkout no longer leaves a new "Created" order behind each time the card form cannot open (for example when the store address is refused). The order made for the cart is kept and used again on the next try; a new one is made only when that order is closed or the cart, amount or shopper changes.
 - **1.0.8** (2026-12-01) Apple Pay, for an account that has it and a store domain verified with Apple (Live only: Sandbox has no Apple Pay). Apple's button appears above the card form with "or" between the two: at once in Safari, and in Chrome, Edge or Firefox on a computer as a code to scan with an iPhone. An Apple Pay payment the bank approved goes to the success page at once, as a card payment does. The method is named "Apple Pay / Cards" where the button is shown and "Credit / Debit card" everywhere else, unless you typed a name of your own in the settings. The description under the method's name is no longer shown. Magento's content policy allows Apple's addresses for the button.
 - **1.0.7** (2026-11-19) The card form's script is loaded from SynraPay's one public address (`https://js.synrapay.com/hosted-session.js`, Sandbox: `https://sandbox.js.synrapay.com/hosted-session.js`). An order is marked paid only when SynraPay reports it CAPTURED; AUTHORIZED is not paid. A payment SynraPay still marks `awaiting_confirmation` is not final: the order waits for the webhook. Run `setup:upgrade`, `setup:di:compile` and redeploy static content after updating.

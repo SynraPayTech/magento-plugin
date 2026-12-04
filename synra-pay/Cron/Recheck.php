@@ -54,7 +54,10 @@ class Recheck
 
         /** @var Order $order */
         foreach ($c as $order) {
-            $direct = (string) $order->getExtOrderId();
+            // The full Direct API order id is on the payment; ext_order_id only
+            // holds its first 32 characters.
+            $payment = $order->getPayment();
+            $direct  = $payment ? (string) $payment->getAdditionalInformation(OrderSettler::META_DIRECT_ORDER) : '';
             if ($direct === '') {
                 continue;
             }

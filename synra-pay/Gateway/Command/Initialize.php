@@ -71,7 +71,9 @@ class Initialize implements CommandInterface
         $payment->setAdditionalInformation(OrderSettler::META_MERCHANT_ORDER, $hs['merchant_order_id']);
         $payment->setAdditionalInformation(OrderSettler::META_ENV, $this->config->mode());
         $payment->setLastTransId($hs['order_id']);
-        $order->setExtOrderId($hs['order_id']);
+        // ext_order_id holds 32 characters: only a lookup key. The full id is in
+        // the payment's additional information above.
+        $order->setExtOrderId(\Synra\Pay\Model\OrderFinder::extKey((string) $hs['order_id']));
         $order->setCanSendNewEmailFlag(false);
 
         $stateObject->setState(Order::STATE_PENDING_PAYMENT);
